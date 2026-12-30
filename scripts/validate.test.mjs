@@ -96,6 +96,13 @@ describe('required files and floors', () => {
     const { errors } = await checkRequiredFiles(dir);
     assert.ok(errors.some((error) => error.includes('metacubex/google.list')));
   });
+
+  it('requires the new Shadowrocket ruleset files', async () => {
+    await writeValidFixture(dir);
+    await writeRel(dir, 'loyalsoldier/reject.txt', '');
+    const { errors } = await checkRequiredFiles(dir);
+    assert.ok(errors.some((error) => error.includes('loyalsoldier/reject.txt')));
+  });
 });
 
 describe('line-count anomaly detection', () => {
@@ -126,6 +133,17 @@ describe('line-count anomaly detection', () => {
     };
     assert.deepEqual(compareLineCounts(current, previous), []);
   });
+
+  it('skips files that are not yet present in the previous live manifest', () => {
+    const current = Object.fromEntries(CORE_DELTA_FILES.map((file) => [file, 90]));
+    const previous = {
+      files: {
+        'List/domainset/reject.conf': { nonempty_lines: 100 },
+        'loyalsoldier/direct.txt': { nonempty_lines: 100 },
+      },
+    };
+    assert.deepEqual(compareLineCounts(current, previous), []);
+  });
 });
 
 describe('end-to-end validator', () => {
@@ -151,5 +169,14 @@ describe('end-to-end validator', () => {
     await writeRel(dir, 'List/non_ip/direct.conf', `${'DOMAIN-SUFFIX,lan\n'.repeat(60)}DOMAIN-SUFFIX,google.com\n`);
     const errors = await checkPoison(dir);
     assert.ok(errors.some((error) => error.includes('google.com')));
+  });
+
+  it('fails when Loyalsoldier reject or private lists poison a critical domain', async () => {
+    await writeValidFixture(dir);
+    await writeRel(dir, 'loyalsoldier/reject.txt', `${'.ads.example\n'.repeat(20)}.google.com\n`);
+    await writeRel(dir, 'loyalsoldier/private.txt', `${'.lan.example\n'.repeat(20)}github.com\n`);
+    const errors = await checkPoison(dir);
+    assert.ok(errors.some((error) => error.includes('loyalsoldier/reject.txt') && error.includes('google.com')));
+    assert.ok(errors.some((error) => error.includes('loyalsoldier/private.txt') && error.includes('github.com')));
   });
 });

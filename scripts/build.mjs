@@ -33,13 +33,22 @@ const UPSTREAMS = {
     repo: 'https://github.com/MetaCubeX/meta-rules-dat.git',
     branch: 'meta',
     basePath: 'geo/geosite/classical',
-    files: ['google.list', 'youtube.list', 'google-gemini.list'],
+    files: ['google.list', 'youtube.list', 'google-gemini.list', 'spotify.list'],
   },
   loyalsoldier: {
     name: 'Loyalsoldier/surge-rules',
     repo: 'https://github.com/Loyalsoldier/surge-rules.git',
     branch: 'release',
-    files: ['direct.txt'],
+    files: [
+      'direct.txt',
+      'private.txt',
+      'reject.txt',
+      'icloud.txt',
+      'apple.txt',
+      'proxy.txt',
+      'ruleset/telegramcidr.txt',
+      'ruleset/cncidr.txt',
+    ],
   },
 };
 
@@ -211,10 +220,10 @@ async function fetchMetaCubeX(sha) {
 }
 
 async function fetchLoyalsoldier(sha) {
-  const destDir = path.join(DIST, 'loyalsoldier');
-  await mkdir(destDir, { recursive: true });
-  const url = `https://raw.githubusercontent.com/Loyalsoldier/surge-rules/${sha}/direct.txt`;
-  await download(url, path.join(destDir, 'direct.txt'));
+  for (const file of UPSTREAMS.loyalsoldier.files) {
+    const url = `https://raw.githubusercontent.com/Loyalsoldier/surge-rules/${sha}/${file}`;
+    await download(url, path.join(DIST, 'loyalsoldier', file));
+  }
 }
 
 async function walkFiles(dir, prefix = '') {

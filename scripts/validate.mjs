@@ -92,7 +92,15 @@ export const REQUIRED_FILES = {
   'metacubex/google.list': 100,
   'metacubex/youtube.list': 20,
   'metacubex/google-gemini.list': 10,
+  'metacubex/spotify.list': 10,
   'loyalsoldier/direct.txt': 10000,
+  'loyalsoldier/private.txt': 50,
+  'loyalsoldier/reject.txt': 50000,
+  'loyalsoldier/icloud.txt': 20,
+  'loyalsoldier/apple.txt': 50,
+  'loyalsoldier/proxy.txt': 5000,
+  'loyalsoldier/ruleset/telegramcidr.txt': 5,
+  'loyalsoldier/ruleset/cncidr.txt': 1000,
 };
 
 export const CORE_DELTA_FILES = [
@@ -107,7 +115,15 @@ export const CORE_DELTA_FILES = [
   'metacubex/google.list',
   'metacubex/youtube.list',
   'metacubex/google-gemini.list',
+  'metacubex/spotify.list',
   'loyalsoldier/direct.txt',
+  'loyalsoldier/private.txt',
+  'loyalsoldier/reject.txt',
+  'loyalsoldier/icloud.txt',
+  'loyalsoldier/apple.txt',
+  'loyalsoldier/proxy.txt',
+  'loyalsoldier/ruleset/telegramcidr.txt',
+  'loyalsoldier/ruleset/cncidr.txt',
 ];
 
 function parseArgs(argv) {
@@ -136,7 +152,11 @@ async function exists(target) {
 }
 
 async function listDirectRejectFiles(dist) {
-  const files = ['loyalsoldier/direct.txt'];
+  const files = [
+    'loyalsoldier/direct.txt',
+    'loyalsoldier/private.txt',
+    'loyalsoldier/reject.txt',
+  ];
   for (const folder of ['List/domainset', 'List/non_ip']) {
     const dir = path.join(dist, folder);
     if (!(await exists(dir))) continue;
@@ -200,6 +220,7 @@ export function compareLineCounts(currentCounts, previousManifest) {
       errors.push(`delta check missing current count for ${rel}`);
       continue;
     }
+    // First rollout of a newly hosted file has no previous live count yet.
     if (typeof previous !== 'number' || previous <= 0) {
       continue;
     }
