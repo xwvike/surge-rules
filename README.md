@@ -54,4 +54,4 @@ npm run validate
 
 ## GitHub Pages setup
 
-Set the repository Pages source to **GitHub Actions** and add the custom domain `rules.xwvike.com`. The build writes `dist/CNAME` on every deploy.
+The deploy workflow enables GitHub Pages with the `workflow` build type, publishes `dist/`, and sets the custom domain `rules.xwvike.com`. The build writes `dist/CNAME` on every deploy. HTTPS enforcement is turned on once GitHub has issued the certificate.

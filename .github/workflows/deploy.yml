@@ -56,6 +56,8 @@ jobs:
       - name: Configure GitHub Pages
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v6
+        with:
+          enablement: true
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
@@ -74,3 +76,29 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+      - name: Configure custom domain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pages_json="$(gh api "repos/${{ github.repository }}/pages")"
+          cname="$(jq -r '.cname // empty' <<<"$pages_json")"
+          if [ "$cname" != "rules.xwvike.com" ]; then
+            gh api --method PUT "repos/${{ github.repository }}/pages" \
+              -f cname="rules.xwvike.com" \
+              -f build_type="workflow"
+          fi
+
+          pages_json="$(gh api "repos/${{ github.repository }}/pages")"
+          https_enforced="$(jq -r '.https_enforced' <<<"$pages_json")"
+          cert_state="$(jq -r '.https_certificate.state // empty' <<<"$pages_json")"
+          if [ "$https_enforced" != "true" ]; then
+            if [ "$cert_state" = "approved" ] || [ "$cert_state" = "issued" ]; then
+              if ! gh api --method PUT "repos/${{ github.repository }}/pages" -F https_enforced=true; then
+                echo "HTTPS enforcement is not available yet; GitHub is still provisioning the certificate."
+              fi
+            else
+              echo "HTTPS certificate is not ready yet (state=${cert_state:-none}); skipping enforcement."
+            fi
+          fi
