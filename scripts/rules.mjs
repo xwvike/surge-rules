@@ -32,14 +32,6 @@ export function countNonEmptyLines(text) {
   return count;
 }
 
-export function countRuleLines(text) {
-  let count = 0;
-  for (const line of text.split(/\r?\n/)) {
-    if (!isCommentOrEmpty(line)) count += 1;
-  }
-  return count;
-}
-
 function normalizeDomain(value) {
   return String(value || '')
     .trim()

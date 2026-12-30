@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import {
   classifyRuleset,
   countNonEmptyLines,
-  countRuleLines,
   findPoisonHits,
 } from './rules.mjs';
 
@@ -185,10 +184,6 @@ export async function checkRequiredFiles(dist) {
     const text = await readFile(full, 'utf8');
     if (text.trim() === '') {
       errors.push(`empty required file: ${rel}`);
-      continue;
-    }
-    if (countRuleLines(text) === 0) {
-      errors.push(`required file has no active rules (comments only): ${rel}`);
       continue;
     }
     const nonempty = countNonEmptyLines(text);

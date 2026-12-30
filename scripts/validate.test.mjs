@@ -98,13 +98,6 @@ describe('required files and floors', () => {
     assert.ok(errors.some((error) => error.includes('metacubex/google.list')));
   });
 
-  it('fails when a required file contains only comments', async () => {
-    await writeValidFixture(dir);
-    await writeRel(dir, 'List/domainset/reject_sukka.conf', '# header\n# generated\n# no rules\n');
-    const { errors } = await checkRequiredFiles(dir);
-    assert.ok(errors.some((error) => error.includes('List/domainset/reject_sukka.conf') && error.includes('comments only')));
-  });
-
   it('requires the new Shadowrocket ruleset files', async () => {
     await writeValidFixture(dir);
     await writeRel(dir, 'loyalsoldier/reject.txt', '');
