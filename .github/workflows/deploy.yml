@@ -1,0 +1,76 @@
+name: Build and deploy Surge rules
+
+on:
+  schedule:
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+    inputs:
+      skip_delta_check:
+        description: Skip line-count comparison against the live manifest
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Detect SukkaW/Surge toolchain
+        id: toolchain
+        run: node scripts/toolchain.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ steps.toolchain.outputs.node }}
+
+      - name: Install pnpm
+        run: npm install -g --allow-scripts=pnpm "pnpm@${{ steps.toolchain.outputs.pnpm }}"
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build aggregated rulesets
+        run: npm run build
+
+      - name: Validate build
+        env:
+          SKIP_DELTA_CHECK: ${{ github.event.inputs.skip_delta_check || 'false' }}
+        run: npm run validate
+
+      - name: Configure GitHub Pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
