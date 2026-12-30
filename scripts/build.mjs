@@ -15,6 +15,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { countNonEmptyLines } from './rules.mjs';
+import { parseNodeVersion, parsePnpmVersion } from './toolchain.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -168,14 +169,17 @@ async function buildSukka() {
   ]);
 
   const sha = runCapture('git', ['rev-parse', 'HEAD'], { cwd: SUKKA_DIR });
-  const nodeRequired = (await readFile(path.join(SUKKA_DIR, '.node-version'), 'utf8')).trim();
+  const nodeVersion = parseNodeVersion(await readFile(path.join(SUKKA_DIR, '.node-version'), 'utf8'));
   const pkg = JSON.parse(await readFile(path.join(SUKKA_DIR, 'package.json'), 'utf8'));
-  const pnpmRequired = String(pkg.packageManager || '').replace(/^pnpm@/, '');
+  const pnpmRequired = parsePnpmVersion(pkg.packageManager);
   const nodeMajor = process.versions.node.split('.')[0];
 
-  if (nodeMajor !== nodeRequired) {
+  if (!nodeVersion.major) {
+    throw new Error(`SukkaW/Surge .node-version is invalid: ${JSON.stringify(nodeVersion.raw)}`);
+  }
+  if (nodeMajor !== nodeVersion.major) {
     throw new Error(
-      `SukkaW/Surge requires Node ${nodeRequired}, current runtime is ${process.versions.node}`,
+      `SukkaW/Surge requires Node ${nodeVersion.raw} (major ${nodeVersion.major}), current runtime is ${process.versions.node}`,
     );
   }
   if (!pnpmRequired) {
@@ -207,7 +211,7 @@ async function buildSukka() {
     await cp(src, dest, { recursive: true });
   }
 
-  return { sha, nodeRequired, pnpmRequired };
+  return { sha, nodeRequired: nodeVersion.raw, pnpmRequired };
 }
 
 async function fetchMetaCubeX(sha) {

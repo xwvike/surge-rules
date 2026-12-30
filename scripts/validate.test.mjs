@@ -11,7 +11,8 @@ import {
   REQUIRED_FILES,
   validateDist,
 } from './validate.mjs';
-import { findPoisonHits } from './rules.mjs';
+import { classifyRuleset, findPoisonHits } from './rules.mjs';
+import { parseNodeVersion, parsePnpmVersion } from './toolchain.mjs';
 
 async function writeRel(root, rel, contents) {
   const full = path.join(root, rel);
@@ -97,6 +98,13 @@ describe('required files and floors', () => {
     assert.ok(errors.some((error) => error.includes('metacubex/google.list')));
   });
 
+  it('fails when a required file contains only comments', async () => {
+    await writeValidFixture(dir);
+    await writeRel(dir, 'List/domainset/reject_sukka.conf', '# header\n# generated\n# no rules\n');
+    const { errors } = await checkRequiredFiles(dir);
+    assert.ok(errors.some((error) => error.includes('List/domainset/reject_sukka.conf') && error.includes('comments only')));
+  });
+
   it('requires the new Shadowrocket ruleset files', async () => {
     await writeValidFixture(dir);
     await writeRel(dir, 'loyalsoldier/reject.txt', '');
@@ -132,6 +140,27 @@ describe('line-count anomaly detection', () => {
       files: Object.fromEntries(CORE_DELTA_FILES.map((file) => [file, { nonempty_lines: 100 }])),
     };
     assert.deepEqual(compareLineCounts(current, previous), []);
+  });
+
+  it('ignores minor absolute fluctuations on small files', () => {
+    const current = Object.fromEntries(CORE_DELTA_FILES.map((file) => [file, 100]));
+    const previous = {
+      files: Object.fromEntries(CORE_DELTA_FILES.map((file) => [file, { nonempty_lines: 100 }])),
+    };
+    current['loyalsoldier/ruleset/telegramcidr.txt'] = 12;
+    previous.files['loyalsoldier/ruleset/telegramcidr.txt'] = { nonempty_lines: 5 };
+    assert.deepEqual(compareLineCounts(current, previous), []);
+  });
+
+  it('still catches large surges on small files', () => {
+    const current = Object.fromEntries(CORE_DELTA_FILES.map((file) => [file, 100]));
+    const previous = {
+      files: Object.fromEntries(CORE_DELTA_FILES.map((file) => [file, { nonempty_lines: 100 }])),
+    };
+    current['loyalsoldier/ruleset/telegramcidr.txt'] = 50;
+    previous.files['loyalsoldier/ruleset/telegramcidr.txt'] = { nonempty_lines: 5 };
+    const errors = compareLineCounts(current, previous);
+    assert.ok(errors.some((error) => error.includes('telegramcidr.txt') && error.includes('surged')));
   });
 
   it('skips files that are not yet present in the previous live manifest', () => {
@@ -171,6 +200,17 @@ describe('end-to-end validator', () => {
     assert.ok(errors.some((error) => error.includes('google.com')));
   });
 
+  it('fails when SukkaW domestic, lan, or personal direct/reject lists poison a critical domain', async () => {
+    await writeValidFixture(dir);
+    await writeRel(dir, 'List/non_ip/domestic.conf', `${'DOMAIN-SUFFIX,cn\n'.repeat(60)}DOMAIN-SUFFIX,openai.com\n`);
+    await writeRel(dir, 'List/non_ip/my_direct.conf', 'DOMAIN,chatgpt.com\n');
+    await writeRel(dir, 'List/non_ip/my_reject.conf', `${'DOMAIN-SUFFIX,ads.test\n'.repeat(6)}DOMAIN-SUFFIX,claude.ai\n`);
+    const errors = await checkPoison(dir);
+    assert.ok(errors.some((error) => error.includes('List/non_ip/domestic.conf') && error.includes('openai.com')));
+    assert.ok(errors.some((error) => error.includes('List/non_ip/my_direct.conf') && error.includes('chatgpt.com')));
+    assert.ok(errors.some((error) => error.includes('List/non_ip/my_reject.conf') && error.includes('claude.ai')));
+  });
+
   it('fails when Loyalsoldier reject or private lists poison a critical domain', async () => {
     await writeValidFixture(dir);
     await writeRel(dir, 'loyalsoldier/reject.txt', `${'.ads.example\n'.repeat(20)}.google.com\n`);
@@ -178,5 +218,27 @@ describe('end-to-end validator', () => {
     const errors = await checkPoison(dir);
     assert.ok(errors.some((error) => error.includes('loyalsoldier/reject.txt') && error.includes('google.com')));
     assert.ok(errors.some((error) => error.includes('loyalsoldier/private.txt') && error.includes('github.com')));
+  });
+});
+
+describe('ruleset classification and toolchain parsing', () => {
+  it('classifies loyalsoldier/ruleset/* as ruleset rather than domainset', () => {
+    assert.equal(classifyRuleset('loyalsoldier/direct.txt'), 'domainset');
+    assert.equal(classifyRuleset('loyalsoldier/ruleset/direct.txt'), 'ruleset');
+    assert.equal(classifyRuleset('loyalsoldier/ruleset/telegramcidr.txt'), 'ruleset');
+    assert.equal(classifyRuleset('List/domainset/reject.conf'), 'domainset');
+    assert.equal(classifyRuleset('List/non_ip/domestic.conf'), 'ruleset');
+  });
+
+  it('parses Node versions with or without v prefix or minor/patch numbers', () => {
+    assert.deepEqual(parseNodeVersion('26\n'), { raw: '26', major: '26' });
+    assert.deepEqual(parseNodeVersion('v26.1.3'), { raw: '26.1.3', major: '26' });
+    assert.deepEqual(parseNodeVersion(''), { raw: '', major: '' });
+  });
+
+  it('strips pnpm@ prefix and optional Corepack sha hash', () => {
+    assert.equal(parsePnpmVersion('pnpm@12.0.0'), '12.0.0');
+    assert.equal(parsePnpmVersion('pnpm@12.1.0+sha512.abcdef123456'), '12.1.0');
+    assert.equal(parsePnpmVersion('npm@10.0.0'), '');
   });
 });

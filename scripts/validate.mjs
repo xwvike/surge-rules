@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   classifyRuleset,
   countNonEmptyLines,
+  countRuleLines,
   findPoisonHits,
 } from './rules.mjs';
 
@@ -17,6 +18,7 @@ const DEFAULT_MANIFEST_URL = 'https://rules.xwvike.com/manifest.json';
 
 export const DROP_THRESHOLD = 0.35;
 export const SURGE_THRESHOLD = 1.0;
+export const MIN_DELTA_LINES = 20;
 
 export const REQUIRED_FILES = {
   'List/domainset/apple_cdn.conf': 20,
@@ -162,7 +164,7 @@ async function listDirectRejectFiles(dist) {
     if (!(await exists(dir))) continue;
     const entries = await readdir(dir);
     for (const name of entries) {
-      if (/^(direct|reject)/i.test(name)) {
+      if (/^(direct|domestic|lan|my_direct|my_reject|reject)/i.test(name)) {
         files.push(`${folder}/${name}`);
       }
     }
@@ -183,6 +185,10 @@ export async function checkRequiredFiles(dist) {
     const text = await readFile(full, 'utf8');
     if (text.trim() === '') {
       errors.push(`empty required file: ${rel}`);
+      continue;
+    }
+    if (countRuleLines(text) === 0) {
+      errors.push(`required file has no active rules (comments only): ${rel}`);
       continue;
     }
     const nonempty = countNonEmptyLines(text);
@@ -222,6 +228,12 @@ export function compareLineCounts(currentCounts, previousManifest) {
     }
     // First rollout of a newly hosted file has no previous live count yet.
     if (typeof previous !== 'number' || previous <= 0) {
+      continue;
+    }
+
+    // Small lists (e.g. telegramcidr) can swing by a high percentage on minor
+    // legitimate edits; floors still guard against collapse.
+    if (Math.abs(current - previous) < MIN_DELTA_LINES) {
       continue;
     }
 

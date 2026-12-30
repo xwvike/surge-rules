@@ -40,9 +40,9 @@ The workflow runs at `0 20 * * *` UTC (04:00 UTC+8), on every push to `main`, an
 
 Deploy happens only after `scripts/validate.mjs` succeeds:
 
-1. Required files exist, are non-empty, and meet minimum non-empty line floors.
-2. Core file line counts are compared with the live `https://rules.xwvike.com/manifest.json` when that URL returns HTTP 200. A drop greater than 35% or a surge greater than 100% fails the build. Files that are not yet present in the previous live manifest are skipped, so a first rollout of newly hosted paths can pass without `skip_delta_check`. The comparison is also skipped on the first bootstrap, when the live manifest is unreachable, or when a manual run sets `skip_delta_check`.
-3. Direct and reject rulesets (`/loyalsoldier/direct.txt`, `/loyalsoldier/private.txt`, `/loyalsoldier/reject.txt`, plus SukkaW `direct*` / `reject*` files under `/List/domainset/` and `/List/non_ip/`) are scanned for critical overseas domains: `google.com`, `github.com`, `chatgpt.com`, `openai.com`, `claude.ai`, `anthropic.com`, `youtube.com`, `x.com`, `twitter.com`. Exact `DOMAIN`, `DOMAIN-SUFFIX`, and DOMAIN-SET entries are checked. Comments, keywords, and unrelated hosts are ignored.
+1. Required files exist, contain active rules (not comments only), and meet minimum non-empty line floors.
+2. Core file line counts are compared with the live `https://rules.xwvike.com/manifest.json` when that URL returns HTTP 200. A drop greater than 35% or a surge greater than 100% (with at least 20 lines of absolute change) fails the build. Files that are not yet present in the previous live manifest are skipped, so a first rollout of newly hosted paths can pass without `skip_delta_check`. The comparison is also skipped on the first bootstrap, when the live manifest is unreachable, or when a manual run sets `skip_delta_check`.
+3. Direct and reject rulesets (`/loyalsoldier/direct.txt`, `/loyalsoldier/private.txt`, `/loyalsoldier/reject.txt`, plus SukkaW `direct*` / `domestic*` / `lan*` / `my_direct*` / `my_reject*` / `reject*` files under `/List/domainset/` and `/List/non_ip/`) are scanned for critical overseas domains: `google.com`, `github.com`, `chatgpt.com`, `openai.com`, `claude.ai`, `anthropic.com`, `youtube.com`, `x.com`, `twitter.com`. Exact `DOMAIN`, `DOMAIN-SUFFIX`, and DOMAIN-SET entries are checked. Comments, keywords, and unrelated hosts are ignored.
 
 A validation failure exits non-zero before the Pages artifact is uploaded, so the live site stays unchanged.
 
