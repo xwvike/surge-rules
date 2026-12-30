@@ -1,0 +1,12 @@
+{
+  "name": "surge-rules",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted Surge ruleset mirror for rules.xwvike.com",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test scripts/validate.test.mjs",
+    "toolchain": "node scripts/toolchain.mjs"
+  }
+}
