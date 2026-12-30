@@ -120,7 +120,14 @@ export function findPoisonHits(text, { kind }) {
 
 export function classifyRuleset(relativePath) {
   const normalized = relativePath.replaceAll('\\', '/');
-  if (normalized.startsWith('List/domainset/') || normalized === 'loyalsoldier/direct.txt') {
+  if (
+    normalized.startsWith('List/domainset/') ||
+    (
+      normalized.startsWith('loyalsoldier/') &&
+      normalized.endsWith('.txt') &&
+      !normalized.includes('cidr')
+    )
+  ) {
     return 'domainset';
   }
   return 'ruleset';
